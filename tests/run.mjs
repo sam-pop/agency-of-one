@@ -31,7 +31,7 @@ ok(hookAt(join(wtSite, "app/page.tsx"), wt) === 2, "edit hook lints files in .cl
 ok(hookAt(join(wtSite, "app/page.tsx"), wtSite) === 2, "edit hook lints files in .claude/worktrees/ (project = worktree)");
 ok(hookAt(join(wt, ".claude/skills/page.tsx"), wt) === 0, "edit hook still skips .claude/ config files");
 rmSync(wt, { recursive: true, force: true });
-for (const f of ["agents/design-reviewer.md", "agents/direction-critic.md", "commands/design-review.md", "hooks/rules.md", "skills/agency-of-one/references/agency.md", "skills/agency-of-one/references/craft.md", "skills/agency-of-one/scripts/type-specimen.mjs"]) ok(existsSync(join(root, f)), `ships ${f}`);
+for (const f of ["agents/design-reviewer.md", "agents/direction-critic.md", "commands/design-review.md", "hooks/rules.md", "skills/agency-of-one/references/agency.md", "skills/agency-of-one/references/craft.md", "skills/agency-of-one/scripts/type-specimen.mjs", "skills/agency-of-one/scripts/snapshot.mjs", "skills/agency-of-one/references/apps.md", "skills/agency-of-one/references/i18n.md", "commands/polish.md", "commands/harden.md", "commands/typeset.md"]) ok(existsSync(join(root, f)), `ships ${f}`);
 
 const tmp = mkdtempSync(join(tmpdir(), "df-")); const log = join(tmp, "log.md");
 const base = ["--log", log, "--display", "Karrik", "--body", "Literata", "--ground", "#cfd8c4", "--accent", "#c8312b", "--layout", "timetable table", "--medium", "tide table booklet"];
@@ -108,6 +108,7 @@ ok(spawnSync("bash", ["-n", join(root, "update.sh")]).status === 0 && /main "\$@
 { const src = readFileSync(join(S, "slop-lint.mjs"), "utf8"); const ids = new Set([...src.matchAll(/(?:add|chk|over\([^,]+,\s*"[^"]+",\s*"[^"]+",|suppressed\([^,]+,)\s*\(?"([a-z0-9-]+)"/g)].map((m) => m[1])); for (const x of ["all", "ignore-reason", "unused-ignore"]) ids.delete(x);
   const n = ids.size; ok(readFileSync(join(root, "README.md"), "utf8").includes(`(${n} rules`) && readFileSync(join(root, ".claude-plugin/plugin.json"), "utf8").includes(`${n}-rule`), `docs state the real rule count (${n})`); }
 // v1.2 lint rules, ignores with reasons, CI output formats
+for (const r of ["off-scale-spacing", "exclamation", "greeting-headline", "wordy-placeholder", "animates-layout", "rtl-dir", "cjk-lang"]) ok(rules.has(r), `detects ${r}`);
 for (const r of ["crushed-tracking", "stripe-background", "grid-background", "radial-halo", "justified-text", "italic-hero", "monotonous-spacing", "clipart-svg", "gray-on-color"]) ok(rules.has(r), `detects ${r}`);
 const idir = mkdtempSync(join(tmpdir(), "aoo-i-"));
 writeFileSync(join(idir, "a.html"), '<a href="/x">Read more →</a> <a href="/y">See all →</a> <a href="/z">Next →</a> <!-- slop-ok: arrow-suffix the brand uses arrows in its print catalogue -->\n<p>Plain line</p> <!-- slop-ok: glow left over from an old effect -->\n<p>Another</p> <!-- slop-ok -->\n');
@@ -150,7 +151,11 @@ if (pwPath) {
   spawnSync("cp", ["-r", ...["index.html", "img", "DESIGN.md"].map((f) => join(qsrc, f)), qdir]); spawnSync("ln", ["-s", join(process.cwd(), "node_modules"), join(qdir, "node_modules")]);
   run([join(S, "screenshot.mjs"), "--file", "index.html"], { cwd: qdir, timeout: 180000 });
   const qp = run([join(S, "plan-diff.mjs")], { cwd: qdir }).stdout;
-  for (const [re, m] of [[/JavaScript error on load/, "script errors"], [/below WCAG contrast[\s\S]*over an image/, "contrast over a photo"], [/broken or placeholder images/, "broken images"], [/covered by another element/, "covered text"], [/clipped by its container/, "clipped text"], [/too small to read/, "tiny text"], [/tight line height/, "tight leading"], [/touching the screen edge/, "text at the screen edge"], [/heading levels skip/, "skipped headings"], [/cards nested inside cards/, "nested cards"], [/390px phone the main action/, "action below the mobile fold"], [/grey text on a coloured ground/, "grey on colour"], [/text-wrap: balance/, "unbalanced headings"], [/browser defaults/, "browser-default finish details"]]) ok(re.test(qp), `finish check: ${m}`);
+  for (const [re, m] of [[/JavaScript error on load/, "script errors"], [/below WCAG contrast[\s\S]*over an image/, "contrast over a photo"], [/broken or placeholder images/, "broken images"], [/covered by another element/, "covered text"], [/clipped by its container/, "clipped text"], [/too small to read/, "tiny text"], [/tight line height/, "tight leading"], [/touching the screen edge/, "text at the screen edge"], [/heading levels skip/, "skipped headings"], [/cards nested inside cards/, "nested cards"], [/390px phone the main action/, "action below the mobile fold"], [/grey text on a coloured ground/, "grey on colour"], [/text-wrap: balance/, "unbalanced headings"], [/browser defaults/, "browser-default finish details"], [/same component, different sizes|groups of the same component/, "unequal siblings"], [/inner corners rounder/, "nested radius"], [/mixed number formats/, "mixed number formats"], [/changes without a baseline/, "changes without a baseline"]]) ok(re.test(qp), `finish check: ${m}`);
+  // snapshot: a local page becomes one static, script-free copy plus a capture of the original
+  const sn = run([join(S, "snapshot.mjs"), "index.html", "snap/copy.html"], { cwd: qdir, timeout: 120000 });
+  const copy = existsSync(join(qdir, "snap/copy.html")) ? readFileSync(join(qdir, "snap/copy.html"), "utf8") : "";
+  ok(sn.status === 0 && copy.includes("snapshot of") && !/<script/i.test(copy) && existsSync(join(qdir, "snap/copy.live.png")), "snapshot saves a script-free copy and a live capture");
   rmSync(qdir, { recursive: true, force: true });
 } else if (process.env.AOO_REQUIRE_RENDER) ok(false, "rendered checks required (AOO_REQUIRE_RENDER) but Playwright not found");
 else console.log("· rendered checks skipped (no Playwright in this folder)");

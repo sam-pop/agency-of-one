@@ -59,7 +59,7 @@ export async function quality(arg) {
   const all = [...document.querySelectorAll("body *")];
   const texts = all.filter((e) => ownText(e).length >= 2 && !hiddenAT(e) && !/^(SCRIPT|STYLE|NOSCRIPT|OPTION|TITLE)$/.test(e.tagName) && vis(e));
   const inView = (r) => r.bottom > 0 && r.top < H && r.right > 0 && r.left < W;
-  const res = { lowContrast: [], grayOnColor: [], longLines: [], tightLeading: [], tinyText: [], skippedHeadings: [], crowdedHeadings: 0, headingCount: 0, stragglers: [], unbalancedHeadings: [], cramped: [], edgeText: [], overflowText: [], occluded: [], brokenImages: [], nestedCards: [], flatHierarchy: null, italicHero: null, foldAction: null, surfaces: [], tallColumn: null };
+  const res = { lowContrast: [], grayOnColor: [], longLines: [], tightLeading: [], tinyText: [], skippedHeadings: [], crowdedHeadings: 0, headingCount: 0, stragglers: [], unbalancedHeadings: [], cramped: [], edgeText: [], overflowText: [], occluded: [], brokenImages: [], nestedCards: [], flatHierarchy: null, italicHero: null, foldAction: null, surfaces: [], tallColumn: null, unequalSiblings: [], nestedRadius: [], mixedNumbers: [], bareChanges: [] };
 
   for (const e of texts) {
     const cs = getComputedStyle(e), fs = parseFloat(cs.fontSize), fw = parseInt(cs.fontWeight) || 400, t = ownText(e);
@@ -136,6 +136,47 @@ export async function quality(arg) {
     const h1 = size("h1"), h2 = size("h2");
     if (h1 && body) { const steps = [h1, h2, body].filter(Boolean); const flat = steps.every((v, i) => i === 0 || steps[i - 1] / v < 1.25); res.flatHierarchy = { h1, h2, body, flat }; }
     const h1el = [...document.querySelectorAll("h1")].find(vis); if (h1el) { const s = getComputedStyle(h1el); if (s.fontStyle === "italic" && parseFloat(s.fontSize) >= 40) res.italicHero = cut(h1el.textContent, 40); }
+    // equal things, equal sizes: lists of the same component share row height and gap; rows of cards share padding
+    const sig = (n) => n.tagName + "." + [...n.classList].filter((c) => !/active|current|selected|open|is-|aria|hover|focus|tall|wide|first|last|featured/.test(c)).sort().join(".");
+    for (const box of all) {
+      const kids = [...box.children].filter((c) => vis(c) && !hiddenAT(c)); if (kids.length < 3) continue;
+      // runs of consecutive siblings that are the same component (a class, or list items / links / rows)
+      const runs = []; for (const k of kids) { const g = sig(k), last = runs[runs.length - 1]; if (last && last.g === g) last.ks.push(k); else runs.push({ g, ks: [k] }); }
+      for (const { g, ks } of runs) {
+        const [tag, ...cls] = g.split("."); if (ks.length < 3 || (!cls.join("") && !/^(LI|A|TR|BUTTON)$/.test(tag))) continue;
+        const rs = ks.map((k) => k.getBoundingClientRect());
+        const stacked = rs.every((r, i) => i === 0 || (r.top >= rs[i - 1].bottom - 1 && Math.abs(r.left - rs[0].left) < 2));
+        const inRow = rs.every((r) => Math.abs(r.top - rs[0].top) < 2);
+        const label = cut(ks[0].textContent, 24) || g;
+        if (stacked) {
+          const hs = rs.filter((r, i) => (ks[i].innerText || "").split("\n").length <= 1 && r.height < 80).map((r) => r.height);
+          const gaps = rs.slice(1).map((r, i) => r.top - rs[i].bottom);
+          const hSpread = hs.length >= 3 ? Math.max(...hs) - Math.min(...hs) : 0, gSpread = gaps.length >= 2 ? Math.max(...gaps) - Math.min(...gaps) : 0;
+          if (hSpread > 4 || gSpread > 4) res.unequalSiblings.push({ list: label, rows: ks.length, heights: hSpread > 4 ? `${Math.round(Math.min(...hs))}–${Math.round(Math.max(...hs))}px` : null, gaps: gSpread > 4 ? `${Math.round(Math.min(...gaps))}–${Math.round(Math.max(...gaps))}px` : null });
+        } else if (inRow) {
+          const pads = ks.map((k) => { const c = getComputedStyle(k); return `${c.paddingTop} ${c.paddingLeft}`; });
+          if (new Set(pads).size > 1 && ks.every((k) => parseFloat(getComputedStyle(k).paddingLeft) > 0)) res.unequalSiblings.push({ list: label, rows: ks.length, padding: [...new Set(pads)].slice(0, 3).join(" / ") });
+        }
+      }
+    }
+    // nested radius: an inner box's corner should be the outer radius minus the gap between them
+    const boxy = (n) => { const c = getComputedStyle(n); return n.tagName === "IMG" || rgba(c.backgroundColor)[3] > 0.3 || (parseFloat(c.borderTopWidth) >= 1 && rgba(c.borderTopColor)[3] > 0.2) || c.boxShadow !== "none"; };
+    for (const outer of all) {
+      const oc = getComputedStyle(outer), R = parseFloat(oc.borderTopLeftRadius); if (!(R >= 8) || !vis(outer) || !boxy(outer)) continue;
+      const or = outer.getBoundingClientRect();
+      for (const inner of outer.children) {
+        if (!vis(inner) || !boxy(inner)) continue; const ir = inner.getBoundingClientRect(), r = parseFloat(getComputedStyle(inner).borderTopLeftRadius) || 0;
+        const gx = ir.left - or.left, gy = ir.top - or.top; if (gx < 2 || gx > 40 || Math.abs(gx - gy) > 4 || r < 1) continue;
+        const want = Math.max(R - gx, 4); if (r > want + 4) res.nestedRadius.push({ box: cut(outer.textContent, 24) || outer.tagName.toLowerCase(), outer: Math.round(R), gap: Math.round(gx), inner: Math.round(r), want: Math.round(want) });
+      }
+    }
+    // one number format per screen; changes say what they compare to
+    const money = [], walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) { const el = n.parentElement; if (!el || hiddenAT(el) || /^(SCRIPT|STYLE)$/.test(el.tagName) || !vis(el)) continue; for (const m of n.textContent.matchAll(/[$€£¥₪]\s?(\d{1,3}(?:,\d{3})+|\d{4,})(\.\d+)?/g)) money.push(m[0] + (m[2] ? "" : "")); }
+    const withDec = money.filter((x) => /\.\d/.test(x)), noDec = money.filter((x) => !/\.\d/.test(x));
+    if (withDec.length && noDec.length && money.length >= 3) res.mixedNumbers = [noDec[0], withDec[0]];
+    for (const e of texts) { const t = ownText(e); if (!/^[+−\-–]\s?\d[\d,.]*\s?%?$|^[+−\-–]?\d+(?:\.\d+)?\s?%$/.test(t)) continue; const ctx = (e.parentElement?.parentElement || e.parentElement || e).textContent; if (!/\b(?:vs\.?|versus|from|than|since|compared|last|prev|previous|prior|week|month|quarter|year|yoy|mom|qoq|today|yesterday)\b/i.test(ctx)) res.bareChanges.push(t); }
+
     // finish details the browser otherwise decides
     const sel = getComputedStyle(document.body, "::selection").backgroundColor; if (!sel || rgba(sel)[3] === 0) res.surfaces.push("text selection colour (::selection)");
     const ctl = document.querySelector("input[type=checkbox],input[type=radio],input[type=range],progress"); if (ctl && getComputedStyle(ctl).accentColor === "auto") res.surfaces.push("form control colour (accent-color)");

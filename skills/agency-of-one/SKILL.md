@@ -81,16 +81,22 @@ So this skill **starts from the brand the client already has, takes the riskiest
 
 ## Working on an existing site
 Not every job is a new build. For a page that already exists, use the targeted passes; each works on one target, keeps DESIGN.md's tokens, and ends with a clean plan-diff and lint for that target:
-- `/agency-of-one:polish <target>`: the finish pass (finish checks, browser-default details, copy details, alignment).
+- `/agency-of-one:polish <target>`: decides first whether the target needs a rework, a polish or nothing (and never redesigns a good screen), then runs nine ordered passes. Works on a live URL too, via `snapshot.mjs`.
 - `/agency-of-one:harden <target>`: every state designed and reachable; long content, 320px, keyboard, no JS.
 - `/agency-of-one:typeset <target>`: hierarchy, measure, leading, rhythm and line breaks.
 - `/agency-of-one:upgrade-design`: bring an older DESIGN.md up to the current standard first.
+
+## Apps, dashboards and other languages
+- **Apps and dashboards** (anything people work in for hours): read `references/apps.md`. Neutral surfaces, the brand as the accent, colour in the content, real application proportions.
+- **Right-to-left or Chinese, Japanese, Korean:** read `references/i18n.md` before anything else; its rules win.
 
 ## Reference files
 | File | When |
 |---|---|
 | `references/agency.md` | Agency mode: strategy, identity system, business architecture, slots, credibility |
 | `references/craft.md` | 3a, 3c, Phase 4: the finish standard, alignment, photo system, page headers, scoring |
+| `references/apps.md` | Apps, dashboards, portals and member areas |
+| `references/i18n.md` | Right-to-left (Hebrew, Arabic, Persian, Urdu) and CJK pages |
 | `references/patterns.md` | 3b: proven recipes for people grids, page headers, proof bands, events, giving, forms |
 | `references/palettes.json` | Curated palette library (read by draw.mjs; you may browse it) |
 | `references/tells.md` | 2b, 2f, Phase 4: AI tells (gen 1–3) with signatures and sources |

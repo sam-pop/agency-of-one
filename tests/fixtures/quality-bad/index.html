@@ -22,6 +22,14 @@
   section h2{margin:4px 0 40px;font-size:22px}
   section h4{margin:4px 0 40px}
   .unbal{font-size:44px;max-width:620px}
+  .side{list-style:none;padding:0;margin:24px;width:220px}
+  .side .item{display:block;padding:6px 8px;margin:0 0 4px}
+  .side .item.tall{padding:13px 8px;margin-bottom:17px}
+  .panel{border-radius:16px;padding:8px;background:#eef1f4;width:320px;margin:24px}
+  .panel .well{border-radius:16px;background:#fff;padding:20px}
+  .stat{display:inline-block;padding:20px;border:1px solid #ddd;border-radius:10px;margin:8px}
+  .stat.wide{padding:12px 28px}
+  .grow{transition:height .3s}
 </style></head>
 <body>
 <header class="hero">
@@ -45,5 +53,11 @@
 <h2 class="unbal">Fittings that outlast the boat</h2>
 <img src="" alt="Workshop photo">
 <img src="img/missing.jpg" alt="Foundry floor">
+<h2>Welcome back, Sam!</h2>
+<ul class="side"><li class="item">Overview</li><li class="item tall">Orders</li><li class="item">Customers</li><li class="item">Settings</li></ul>
+<div class="panel"><div class="well">Revenue this quarter</div></div>
+<div><div class="stat">Revenue <b>$48,210</b> <span>+12%</span></div><div class="stat">Refunds <b>$1,240.50</b></div><div class="stat wide">Fees <b>$3,880</b></div></div>
+<input placeholder="Search anything...">
+<button>Order now!</button>
 <script>window.addEventListener("load", () => { undefinedFunction(); });</script>
 </body></html>

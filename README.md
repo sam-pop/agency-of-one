@@ -118,7 +118,7 @@ All three were unattended runs from a one-paragraph brief, with no photos, no cl
 ---
 
 ## How it works
-<p align="center"><img src="docs/assets/pipeline.png" alt="Three stages. Decide: your brand and assets first with the logo colour locked in, random levers, five directions then an independent critic and blind hero comps, DESIGN.md. Build: hero set piece first, page from tokens, craft finish pass. Prove: render every page and check beauty, plan vs render diff, blind review with desirability and brand fit first. A 70-rule linter runs on every edit and 30-plus render checks run on every page; a design log blocks repeats across projects." width="100%"></p>
+<p align="center"><img src="docs/assets/pipeline.png" alt="Three stages. Decide: your brand and assets first with the logo colour locked in, random levers, five directions then an independent critic and blind hero comps, DESIGN.md. Build: hero set piece first, page from tokens, craft finish pass. Prove: render every page and check beauty, plan vs render diff, blind review with desirability and brand fit first. A 77-rule linter runs on every edit and 35-plus render checks run on every page; a design log blocks repeats across projects." width="100%"></p>
 
 Models collapse to the most likely design. Banning that look only moves them to the *next* most likely one, which is how the cream-and-serif look became the second AI tell. So the kit doesn’t ask Claude to be creative. It changes what Claude designs **from**:
 
@@ -130,12 +130,14 @@ Models collapse to the most likely design. Banning that look only moves them to 
 | **Two baselines** | Claude writes the *AI twin* and the *agency-cliché twin* of the brief, then must differ from both on every axis | Name the default to avoid it |
 | **Independent critic** | Five directions go to a separate agent that scores typicality and strength; a script picks at random among the atypical **and** strong ones | Verbalized sampling widens range 1.6–2.1×; a separate scorer can’t be gamed; the strength gate kills “unusual but drab” |
 | **Hero first, then finish** | The hero is built and polished in isolation, then the page, then a line-by-line craft pass | Where agency work earns its first impression |
-| **Lint on every edit** | 70 detectors for 4 generations of AI tells, agency clichés and generated-surface habits; findings go straight back to Claude, and to pull requests via SARIF | Executable gates beat adjectives |
+| **Lint on every edit** | 77 detectors for 4 generations of AI tells, agency clichés and generated-surface habits; findings go straight back to Claude, and to pull requests via SARIF | Executable gates beat adjectives |
 | **Measure the render** | Screenshots at 1440/390 plus states and scroll positions; which fonts *actually* loaded; colour and size distribution | Agents leave >25% of stated design decisions unimplemented |
 | **Beauty checks** | Render-time checks for content left invisible by animations, initials avatars, inconsistent photos, centred paragraphs, caps headings, divider bars, and photos clashing with the palette | The failures that make a site look cheap, caught by measurement |
 | **Finish checks** (v1.2) | Contrast measured against the real pixels behind text (photos included), line length, leading, tiny text, heading levels and rhythm, clipped or covered text, nested cards, broken images, script errors, and the main action inside a phone's first screen | The difference between “not AI” and “finished” is a hundred small things a renderer can count |
 | **Blind review, desirability first** | Beauty and brand fit first, then 10 craft axes and distinctiveness, against named benchmarks and your reference sites; SHIP needs ≥ 8 everywhere; max 3 rounds, keep the best | Not looking AI-made is necessary but not sufficient |
 | **Memory** | A design log blocks reusing a display face, or repeating a past project on more than 3 of 6 axes | Stops Claude converging on its own house style |
+
+Apps and dashboards get their own rules (`references/apps.md`: neutral surfaces, the brand as the accent, colour in the content), and right-to-left and CJK pages theirs (`references/i18n.md`).
 
 Two modes: **agency** (default; business-forward and polished) and **expressive** (`--mode expressive`; non-web reference media and constraints for campaigns, editorial and experimental work).
 
@@ -149,7 +151,7 @@ Two modes: **agency** (default; business-forward and polished) and **expressive*
 | `direction-critic` agent | Scores directions for typicality and strength | ~100 always-on, ~490 per run |
 | `/agency-of-one:design-review` | Lint, screenshots, plan-diff and blind review in one command | ~30 always-on, ~370 per run |
 | `/agency-of-one:upgrade-design` | Brings an older DESIGN.md up to brand-first colour and beauty rules | small, per run |
-| `/agency-of-one:polish <target>` | Finish pass on one page or section of an existing site | ~30 always-on, ~512 per run |
+| `/agency-of-one:polish <target>` | Decides first whether a page needs a rework, a polish or nothing; then nine ordered passes. Works on a live URL | ~30 always-on, ~1243 per run |
 | `/agency-of-one:harden <target>` | Every state designed; long content, 320px, keyboard, no JS | ~30 always-on, ~481 per run |
 | `/agency-of-one:typeset <target>` | Hierarchy, measure, leading, rhythm and line breaks | ~30 always-on, ~405 per run |
 | SessionStart hook | Loads the core rules, **only in frontend repos** | ~680 in those repos, 0 elsewhere |
@@ -162,6 +164,7 @@ Two modes: **agency** (default; business-forward and polished) and **expressive*
 | Command | Does |
 |---|---|
 | `node $S/scripts/brand-extract.mjs [files…]` | Brand colour and palette from your logo (auto-discovers) |
+| `node $S/scripts/snapshot.mjs <url> out.html [--dark]` | Save a live page as an editable static copy (styles and fonts inlined) plus a screenshot |
 | `node $S/scripts/photo-normalise.mjs <dir> --ratio 4:5 --backdrop "#hex"` | One crop and backdrop for every people photo |
 | `node $S/scripts/draw.mjs --project "Name" [--no-brand "reason"] [--mode expressive]` | Deal the levers; colour brand-locked automatically, or from the curated library |
 | `node $S/scripts/draw.mjs --pick "A:0.3:8,B:…"` | Pick among atypical and strong directions (scores from the critic) |
@@ -173,7 +176,7 @@ Two modes: **agency** (default; business-forward and polished) and **expressive*
 | `node $S/scripts/update-check.mjs --force` | Check for a newer release |
 
 <details>
-<summary><b>What the linter catches</b> (70 rules, 4 generations)</summary>
+<summary><b>What the linter catches</b> (77 rules, 4 generations)</summary>
 
 | Generation | Examples |
 |---|---|
@@ -182,6 +185,7 @@ Two modes: **agency** (default; business-forward and polished) and **expressive*
 | **G3**, the anti-slop house style | The page built as a paper artefact, hairline cells, lettered keys, mono annotations, neobrutalist offset shadows, marquee strips | <!-- slop-ok: all this catalog row names the tells it detects -->
 | **Beauty** (v1.1), what makes a site look cheap | ALL-CAPS headings and labels, centred body copy, short decorative divider bars, initials placeholder avatars, invented seals; at render time (desktop and 390px): centred text blocks, content hidden by animations or without JS, inconsistent photo crops and backdrops, missing page headers, a palette that loses the logo colour |
 | **Finish** (v1.2) | Crushed letter-spacing, justified text without hyphens, grey text on colour, one spacing value everywhere, italic serif heroes, stripe and graph-paper backgrounds, radial glows, clip-art SVG scenes, “… theater” copy; plus the render-time finish checks above |
+| **Grid, copy and language** (v1.3) | Spacing off the 4px grid, exclamation marks and greeting headlines in the interface, chatty placeholders, transitions on layout properties, Hebrew or Arabic without `dir="rtl"`, CJK without `lang`; at render time: the same component at different sizes, nested corners that don't add up, mixed number formats, changes with no baseline |
 | **G4**, the honest-assistant fingerprint | “Nobody else.” / “What X is not” voice, narrated demos, “Question N of 5”, the same CTA five times, straight apostrophes |
 
 Full catalog with signatures and sources: [`references/tells.md`](skills/agency-of-one/references/tells.md).
@@ -215,7 +219,7 @@ Full catalog with signatures and sources: [`references/tells.md`](skills/agency-
 
 **Next.js / Tailwind / shadcn?** Yes. Tokens go in CSS variables or Tailwind v4 `@theme`, and shadcn/Radix are used for behaviour only, with every primitive restyled.
 
-**Can I use it on an existing site?** Yes. Run `/agency-of-one:design-review` for a blind review and lint report on what you have, then `/agency-of-one:polish`, `/harden` or `/typeset` on one page or section at a time. Ask Claude to write a `DESIGN.md` for it first so the passes keep to your tokens.
+**Can I use it on an existing site?** Yes. Run `/agency-of-one:design-review` for a blind review and lint report on what you have, then `/agency-of-one:polish`, `/harden` or `/typeset` on one page or section at a time. Polish tells you when a page needs a rework instead, and leaves a good page alone. No code, only a URL? `snapshot.mjs` saves an editable copy to work on. Ask Claude to write a `DESIGN.md` for it first so the passes keep to your tokens.
 
 **Why does it ask for photos and client names?** Because the blind reviewers scored credibility and imagery around 6/10 without them, whatever the design quality. Code can’t produce proof.
 
