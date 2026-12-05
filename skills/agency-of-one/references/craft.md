@@ -19,8 +19,9 @@ Everything below serves those three.
 
 ## 2. Typography (finishing)
 - **Display:** set `text-wrap: balance`; break lines by hand (`<br>` or `&nbsp;`) so no line ends on an article or preposition; tighten tracking in proportion to size (about −0.01em at 48px, −0.02 to −0.03em at 96px+; never on small text); line-height 0.9–1.05 for display, opening up as size drops; use the font's optical size axis (`font-optical-sizing: auto` / `opsz`) when it has one.
-- **Body:** `text-wrap: pretty`; measure 55–70ch; line-height 1.45–1.6 (serif higher); paragraph spacing equal to one line, not an arbitrary gap; 17–20px base on desktop.
+- **Body:** `text-wrap: pretty` (plan-diff flags paragraphs that end on a lone word); measure 55–70ch (plan-diff fails past ~90 characters a line); line-height 1.45–1.6 (serif higher); paragraph spacing equal to one line, not an arbitrary gap; 17–20px base on desktop.
 - **Details that signal craft:** real quotes and apostrophes (’ “ ”), en dash for ranges (10–12), × for dimensions, non-breaking spaces in "$15 / month" and "10 am"; `font-variant-numeric: tabular-nums` in tables and `oldstyle-nums` in running text if the face has them; `hanging-punctuation: first` where supported; small caps via the font's `smcp` feature, never fake; `font-kerning: normal`; ligatures on for text and checked off for code.
+- **Spacing rhythm:** more space above a heading than below it (it belongs to what follows); tight gaps inside a group, generous ones between sections. One spacing value everywhere reads as no rhythm (lint: `monotonous-spacing`).
 - **Hierarchy with few sizes:** 5–7 steps on one ratio, and contrast through weight, width, colour, and space before size.
 - **No orphans** in headings or short paragraphs (`text-wrap` plus manual `&nbsp;`).
 - **Font loading:** subset to the needed glyphs and weights; `font-display: swap` with metric-matched fallbacks (`size-adjust`, `ascent-override`) so nothing jumps; preload only the hero face.
@@ -39,6 +40,7 @@ Everything below serves those three.
 - Use whitespace as a material. Things you want noticed get more space, not more decoration.
 
 ## 4. Colour
+- **Light or dark by where it's used** (who, where, the light they read in), not by category habit: a board member on a phone at lunch, a trader on three monitors at night.
 - The palette card names *materials*; your job is to make them **beautiful**. Tune the values in OKLCH for harmony: related chroma, deliberate lightness steps, one accent at about 5–10% of visual weight.
 - Grounds that come from a card (pea green, formica, manila) must be tuned until they feel **expensive, not drab**: usually lower chroma and a precise lightness, with ink that is not pure black but harmonised with the ground.
 - **Grounds:** pure white is allowed and often right for business sites; a tinted off-white everywhere has become its own fingerprint (G4). Choose the ground per the palette strategy, not by habit. Cards are allowed too, when the content is genuinely a set of objects; hairline rules everywhere is a fingerprint as well.
@@ -47,6 +49,7 @@ Everything below serves those three.
 - Dark mode only if designed as its own composition; otherwise ship one excellent theme.
 
 ## 5. Imagery and illustration
+- **Text on photos:** pick the calm part of the picture, or add a scrim gradient on the text side only; plan-diff measures contrast against the actual pixels behind the text at both widths.
 - **Normalise people photos before layout:** `node $S/scripts/photo-normalise.mjs <dir> --ratio 4:5 --backdrop <token hex>` crops every portrait to one ratio and face position and composites cut-outs onto one backdrop. Mixed crops and backdrops were the client's second complaint.
 - **No assets?** Licensed, art-directed stock is allowed for comps and atmosphere (places, materials, work), never as fake people or fake clients; label it as placeholder in the report.
 **People photos need a system.** Headshots arrive in every shape: cut-outs, phone photos, studio shots on coloured backdrops. Normalise them all to one treatment: the same crop ratio, the same rendered size, the same backdrop (for cut-outs, a backdrop in the brand palette, matching any existing studio backdrop), and the same frame shape. Never mix cut-outs on white with circles on blue. **No initials circles.** If someone has no photo, give them the same frame holding a quiet brand-pattern tile, or list them without photos in a separate, text-only roster.
@@ -70,6 +73,8 @@ Everything below serves those three.
 
 - **Forms never fake success.** If there's no endpoint yet, the submit goes to email or shows a clear "not open online yet" state. A success message for a form that sent nothing is a launch-blocking bug.
 
+- **Every state is designed (`/agency-of-one:harden`):** empty, loading, error, success, disabled, and long content (a 40-character name, a three-line title, +30% text for translation) all render inside the layout at 320px without clipping or overlap.
+
 ## 7b. Every page needs a header
 Interior pages (About, Leadership, Scholars, Pricing…) open with a designed page header, not a small centred title over a pale wash. Use scale, a real photograph or a strong typographic moment, the page's one-line purpose, and, where it helps, a key number. Each page should be recognisable from its fold. **Headers share a system, not a template:** the home page's set piece appears once; each interior page leads with its own content (Leadership: the chair and board; Scholarships: who can apply and the deadline). Never show the same people or links twice in one scroll, and don't add a pre-footer band that repeats the footer.
 
@@ -92,6 +97,8 @@ Interior pages (About, Leadership, Scholars, Pricing…) open with a designed pa
 - Semantic HTML landmarks, a single h1, a logical heading order, a skip link.
 - Favicon (SVG, in the brand language), Open Graph image designed as a mini-poster, `theme-color`, and a meaningful `<title>` and description.
 - Print stylesheet if the subject is document-like (it often is).
+- **Finish the parts the browser would otherwise decide:** `::selection` in the brand's light tint with ink text; `accent-color` on checkboxes, radios and range inputs; `caret-color` in the brand colour; `text-underline-offset: 0.18em` and a set `text-decoration-thickness` on links; `scrollbar-color` and `scrollbar-gutter: stable` on scroll containers; a designed `:focus-visible` ring (2px, offset 2–3px, brand or ink); `font-variant-numeric: tabular-nums` wherever numbers line up. plan-diff lists the ones still on browser defaults.
+- **Never fake success:** see §7. **No broken images, no console errors on load.** plan-diff fails both.
 
 ## Craft scoring (used by the reviewer, 0–10 each)
 | Axis | 10 looks like |

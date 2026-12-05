@@ -72,12 +72,19 @@ So this skill **starts from the brand the client already has, takes the riskiest
 1. **Snapshot first:** commit (or copy) the current state before each round so a worse revision can be rolled back.
 2. `node $S/scripts/slop-lint.mjs`: zero errors; every warning fixed or justified in §9 + `slop-lint.config.json`.
 3. `node $S/scripts/screenshot.mjs --url <dev url> --routes / /about …` (or `--file index.html about.html …` for static; **every page, not just home**) `--state <name>=click:<sel>|hash:<#id>|scroll:<sel>|hover:<sel>` for every signature state. **Look at** the fold, mobile fold, scroll50, and state shots.
-4. `node $S/scripts/plan-diff.mjs`: the logo colour is in the palette, planned faces loaded, palette rendered, scale applied, no off-plan grounds, **and the beauty checks** at desktop and 390px: no content left invisible by animations or hidden without JS, no initials avatars, consistent photo groups (crop, size, backdrop), no centred multi-line text, no caps labels, no divider bars, a designed page header on every page.
+4. `node $S/scripts/plan-diff.mjs`: the logo colour is in the palette, planned faces loaded, palette rendered, scale applied, no off-plan grounds, **and the beauty checks** at desktop and 390px: no content left invisible by animations or hidden without JS, no initials avatars, consistent photo groups (crop, size, backdrop), no centred multi-line text, no caps labels, no divider bars, a designed page header on every page; **and the finish checks**: contrast measured against the real pixels behind text (photos included), readable line length and leading, no tiny text, heading levels and rhythm, no clipped or covered text, no nested cards, no broken images or script errors, and the primary action inside a 390px phone's first screen.
 5. **Blind review:** the `design-reviewer` subagent (`agency-of-one:design-reviewer`) gets only the URL or file, routes, and `.design-review/`. It scores **desirability and brand fit first**, then craft and distinctiveness, against `design-references/` if present. SHIP requires desirability, brand fit and every craft axis ≥ 8. **A multi-page site's verdict is its weakest page.**
 6. Fix and re-render. **Keep a revision only if the reviewer scores it higher than the previous best.** Stop after 3 rounds and report what's still open.
 7. **Mirror:** remove one decoration that doesn't serve the brand idea; note it in DESIGN.md §11.
 8. **Log:** `node $S/scripts/designlog.mjs add --project "…" …same flags as check… --media "<draw summary>" --signature "<device / set piece>"` (`--log <path>` to keep the log in the repo).
 9. **Report:** direction (one line), brand idea, set piece, lint/plan-diff/review results with craft scores, open exceptions, every slot and assumption the client must fill or confirm.
+
+## Working on an existing site
+Not every job is a new build. For a page that already exists, use the targeted passes; each works on one target, keeps DESIGN.md's tokens, and ends with a clean plan-diff and lint for that target:
+- `/agency-of-one:polish <target>`: the finish pass (finish checks, browser-default details, copy details, alignment).
+- `/agency-of-one:harden <target>`: every state designed and reachable; long content, 320px, keyboard, no JS.
+- `/agency-of-one:typeset <target>`: hierarchy, measure, leading, rhythm and line breaks.
+- `/agency-of-one:upgrade-design`: bring an older DESIGN.md up to the current standard first.
 
 ## Reference files
 | File | When |

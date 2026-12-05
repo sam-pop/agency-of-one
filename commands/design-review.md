@@ -14,4 +14,4 @@ Arguments: $ARGUMENTS (first is the dev server URL, default http://localhost:300
 5. Run `node $SKILL/scripts/plan-diff.mjs` (if DESIGN.md exists) and keep the output.
 6. Launch the **design-reviewer** subagent (named `agency-of-one:design-reviewer` when installed as a plugin). Give it ONLY: the URL, the routes, and the location of `.design-review/`. Do not tell it what you intended, what the direction is, or what you think of the result.
 7. Report to me: the reviewer's verdict block verbatim, the lint and plan-diff summary lines, and the paths of the fold screenshots.
-8. If the verdict is FIX FIRST or REWORK, propose the fixes (don't apply them unless I say go), grouped as: violates DESIGN.md / tells / craft.
+8. If the verdict is FIX FIRST or REWORK, propose the fixes (don't apply them unless I say go), ordered by the reviewer's P0–P3 tags and grouped as: violates DESIGN.md / tells / craft. P0s (broken, inaccessible, dishonest) go first whatever their group.

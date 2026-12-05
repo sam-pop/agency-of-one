@@ -59,7 +59,7 @@ Observations: <one quoted, concrete line per screenshot>
 Craft: concept <n> · type <n> · layout <n> · colour <n> · imagery <n> · motion <n> · responsive <n> · copy <n> · technical <n> · credibility <n>
 Benchmark: <the sites you compared against> → <one sentence>
 Tells found (n): <tell → where>
-Top fixes (max 7, highest impact first; each concrete: element/selector → change → why → which score it raises)
+Top fixes (max 7, highest impact first; each tagged P0 blocks launch (broken, inaccessible, dishonest) · P1 costs the verdict · P2 noticeable · P3 polish, and concrete: element/selector → change → why → which score it raises)
 1. …
 What's working (only if earned): …
 Blocked on client assets: <photos, logos, facts the client must supply, or "none">

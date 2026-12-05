@@ -21,7 +21,7 @@ mkdir -p "$CL/skills" "$CL/agents" "$CL/commands"
 rm -rf "$CL/skills/agency-of-one"
 cp -R "$SRC/skills/agency-of-one" "$CL/skills/"
 cp "$SRC/agents/design-reviewer.md" "$SRC/agents/direction-critic.md" "$CL/agents/"
-cp "$SRC/commands/design-review.md" "$SRC/commands/upgrade-design.md" "$CL/commands/"
+cp "$SRC"/commands/*.md "$CL/commands/"
 chmod +x "$CL/skills/agency-of-one/scripts/"*.mjs
 echo "✓ skill, design-reviewer + direction-critic agents and /design-review command → $CL"
 
