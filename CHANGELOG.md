@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.3.0 (2026-12-05): existing sites, apps, and other languages
+
+### New
+- **`/agency-of-one:polish` decides before it changes anything.** It measures the page and calls it: a **rework** (it fights its brand, or AI tells run across colour, type, icons and copy), a **polish** (keep palette, type, layout and imagery; fix the findings) or **leave it** (at most three refinements, applied only if you agree). A good page is never redesigned just to be different. Polish then runs nine passes in a fixed order: spacing, colour, icons, copy, type, layout, details, imagery, motion.
+- **`snapshot.mjs`:** save a live page you don't have the code for as one editable static file (stylesheets inlined, fonts embedded, links absolute, scripts and cookie banners removed) plus a screenshot of the live page to compare against. Polish accepts a live URL through it.
+- **`references/apps.md`:** apps and dashboards. Neutral surfaces with the brand as the accent; real application proportions and navigation density; stat cards as numbers; one main chart and one accent per chart; designed states.
+- **`references/i18n.md`:** right-to-left (Hebrew, Arabic, Persian, Urdu) and Chinese, Japanese and Korean pages: declaring direction and language, logical properties, what to mirror, mixed text, fonts, line breaking, no italics.
+- **Generated scenes (optional):** with an image tool connected, a hero or empty state may use a generated scene from the client's world, never people or anything presented as real, always after showing you the prompt (craft.md §5).
+- **Checks:** lint for spacing off the 4px grid, exclamation marks and greeting headlines in the interface, chatty placeholders, transitions on layout properties, Hebrew or Arabic without `dir`, CJK without `lang` (77 rules in all). At render time: the same component at different sizes (row heights, gaps, padding), nested corners that don't add up, mixed number formats, and changes with no baseline.
+
+### Upgrading
+Plugin: `claude plugin marketplace update agency-of-one && claude plugin update agency-of-one@agency-of-one`, then restart. Drop-in: `./update.sh`.
+
 ## v1.2.0 (2026-12-05): finished, not just not-AI
 v1.1 made sites beautiful and on-brand; reviewers still found dozens of small finish problems by eye. v1.2 measures them.
 

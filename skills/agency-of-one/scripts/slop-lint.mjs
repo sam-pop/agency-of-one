@@ -136,6 +136,11 @@ for (const file of files) {
     const vb = attrs.match(/viewBox="[\d.\s-]+\s([\d.]+)\s([\d.]+)"/); const big = vb ? Math.max(+vb[1], +vb[2]) >= 200 : /width="(?:[2-9]\d\d|\d{4})/.test(attrs);
     if (prims >= 30 && big && !/icon|logo|chart|graph|map|diagram|sprite/i.test(attrs) && !suppressed(m[0].slice(0, 400), "clipart-svg")) add("clipart-svg", "warn", file, text.slice(0, m.index).split("\n").length, `Inline SVG scene built from ${prims} primitive shapes`, "Reads as placeholder clip art. Use a real photograph or commissioned illustration, or a simple diagram.");
   }
+  if (isMarkup) {
+    const vis = text.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, "");
+    if ((vis.match(/[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F]/g) || []).length >= 12 && !/\bdir\s*=\s*(?:\{\s*)?["'`]?(?:rtl|auto)|\bdir:\s*["']rtl|direction\s*:\s*rtl/i.test(text) && !suppressed(vis.slice(0, 300), "rtl-dir")) add("rtl-dir", "warn", file, 1, "Hebrew or Arabic text with no dir=\"rtl\"", "Declare lang and dir on <html> or the section; see references/i18n.md.");
+    if ((vis.match(/[\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/g) || []).length >= 12 && !/\blang\s*=\s*["'](?:ja|ko|zh)/i.test(text) && !suppressed(vis.slice(0, 300), "cjk-lang")) add("cjk-lang", "warn", file, 1, "Chinese, Japanese or Korean text with no matching lang", "Set lang=\"ja\", \"ko\", \"zh-Hans\" or \"zh-Hant\" so the right glyphs and line breaks are used; see references/i18n.md.");
+  }
   lines.forEach((ln, i) => {
     const L = i + 1;
     const low = ln.toLowerCase();
@@ -267,6 +272,16 @@ for (const file of files) {
     for (const m of ln.matchAll(/(?:padding|margin|gap|row-gap|column-gap)(?:-(?:top|bottom|left|right|inline|block))?\s*:\s*([\d.]+(?:px|rem))/gi)) (C.spacing ||= {})[m[1]] = ((C.spacing ||= {})[m[1]] || 0) + 1;
     for (const m of ln.matchAll(/\b(?:p|px|py|pt|pb|m|mx|my|mt|mb|gap|space-y|space-x)-(\d+(?:\.5)?)\b/g)) (C.spacing ||= {})["tw-" + m[1]] = ((C.spacing ||= {})["tw-" + m[1]] || 0) + 1;
 
+    // ---- v1.3: grid, copy and language rules ----
+    for (const m of ln.matchAll(/(?:^|[\s"'`:])-?(?:m[xytblrse]?|p[xytblrse]?|gap(?:-[xy])?|space-[xy]|top|left|right|bottom|inset(?:-[xy])?|h|w|min-h|max-w)-\[(\d+(?:\.\d+)?)px\]/g)) { const v = +m[1]; if (v > 2 && v % 4 !== 0 && chk("off-scale-spacing")) (C.offscale ||= []).push([file, L, m[0].trim()]); }
+    for (const m of ln.matchAll(/(?:^|[;{\s])(?:margin|padding|gap|row-gap|column-gap)(?:-(?:top|bottom|left|right|inline|block)(?:-start|-end)?)?\s*:\s*([^;}]+)/gi)) for (const v of m[1].matchAll(/(-?\d+(?:\.\d+)?)px/g)) { const n = Math.abs(+v[1]); if (n > 2 && n % 4 !== 0 && chk("off-scale-spacing")) (C.offscale ||= []).push([file, L, `${m[0].trim().split(":")[0]}: ${v[0]}`]); }
+    if (isMarkup) {
+      if (/<(?:h[1-6]|button|label)\b[^>]*>[^<]*!\s*<\/(?:h[1-6]|button|label)>|<a\b[^>]*(?:btn|button|cta)[^>]*>[^<]*!\s*<\/a>/i.test(ln) && chk("exclamation")) add("exclamation", "warn", file, L, "Exclamation mark in a heading, button or label", "Interface text states things plainly; the excitement reads as generated.");
+      if (/<h[1-3]\b[^>]*>\s*(?:welcome back|welcome,|hi|hello|hey|good (?:morning|afternoon|evening))\b[^<]*</i.test(ln) && chk("greeting-headline")) add("greeting-headline", "warn", file, L, "Greeting as the page headline", "Name the context instead (the page, the period: “October 2026”).");
+      if (/placeholder=["'][^"']*\b(?:anything|everything|whatever)\b[^"']*(?:\.\.\.|…)["']/i.test(ln) && chk("wordy-placeholder")) add("wordy-placeholder", "warn", file, L, "Chatty placeholder (“Search anything…”)", "Short and plain: “Search”.");
+    }
+    if (/transition(?:-property)?\s*:[^;}]*\b(?:width|height|top|left|right|bottom|margin|padding|max-height)\b/i.test(ln) && chk("animates-layout")) add("animates-layout", "warn", file, L, "Transition on a layout property", "Animating size or position stutters on weak devices. Animate transform, opacity and colour.");
+
     // ---- G4: the anti-slop kit's own fingerprint (found in blind review of its output) ----
     if (isMarkup) {
       const vis4 = ln.replace(/className=("[^"]*"|\{[^}]*\})/g, "").replace(/<[^>]+>/g, " ");
@@ -316,6 +331,7 @@ const r = dominance(C.radius); if (r && r.share > T.uniformRadius && !allowRules
 const s = dominance(C.shadow); if (s && s.share > T.uniformShadow && !allowRules.has("uniform-shadow")) add("uniform-shadow", "warn", "(project)", 0, `${Math.round(s.share * 100)}% of ${s.tot} shadow usages are '${s.k}'`, "Same soft shadow under every card is the SaaS-kit look.");
 if (C.animations.length && !C.reducedMotion && !allowRules.has("reduced-motion")) add("reduced-motion", "error", C.animations[0][0], C.animations[0][1], `Animations present (${C.animations.length}) but no prefers-reduced-motion handling`, "Add a reduced-motion path.");
 if (C.defaultTextScale >= 3 && !C.customTypeScale && !allowRules.has("default-type-scale")) add("default-type-scale", "warn", "(project)", 0, "Only Tailwind's default type steps (text-5xl…9xl), no custom scale", "Define a modular scale as tokens (references/typography.md).");
+if ((C.offscale || []).length > 3 && !allowRules.has("off-scale-spacing")) add("off-scale-spacing", "warn", C.offscale[0][0], C.offscale[0][1], `Spacing off the 4px grid (${C.offscale.length}×) e.g. ${C.offscale.slice(0, 4).map((x) => `${x[2]} (${x[0]}:${x[1]})`).join(", ")}`, "One-off values break the rhythm. Use steps of 4 (1–2px only for hairline nudges).");
 { const sp = Object.entries(C.spacing || {}); const tot = sp.reduce((a, [, v]) => a + v, 0); if (tot >= 14) { const [k, v] = sp.sort((a, b) => b[1] - a[1])[0]; if (v / tot > 0.55 && !allowRules.has("monotonous-spacing")) add("monotonous-spacing", "warn", "(project)", 0, `${Math.round((v / tot) * 100)}% of ${tot} spacing values are '${k.replace("tw-", "Tailwind ")}'`, "No rhythm: tight gaps inside groups, generous space between sections (a spacing scale in DESIGN.md)."); } }
 if (C.fontsDeclared.size === 0 && files.length && !allowRules.has("no-font")) add("no-font", "warn", "(project)", 0, "No typeface declared anywhere", "Unstyled = system font = generic.");
 }

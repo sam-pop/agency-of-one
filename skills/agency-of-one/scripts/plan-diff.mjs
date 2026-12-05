@@ -138,6 +138,12 @@ for (const page of report.pages) {
     const fh = Q.desktop?.flatHierarchy; warn(fh?.flat, `flat type hierarchy: h1 ${fh?.h1}px, h2 ${fh?.h2}px, body ${fh?.body}px. Make at least one step ≥ 1.25×`);
     warn(Q.desktop?.italicHero, `italic serif hero headline ("${Q.desktop?.italicHero}") is a common generated look; keep it only if the brief asks for it`);
     warn(Q.fold?.tallColumn, `in the opening section one column runs ${Q.fold?.tallColumn?.tall}px while its neighbour stops at ${Q.fold?.tallColumn?.short}px, leaving dead space beside it`);
+    const us = uniqBy([...(Q.desktop?.unequalSiblings || []), ...(Q.mobile?.unequalSiblings || [])], (x) => x.list);
+    const usMsg = us.slice(0, 3).map((x) => `"${x.list}" (${[x.heights && `heights ${x.heights}`, x.gaps && `gaps ${x.gaps}`, x.padding && `padding ${x.padding}`].filter(Boolean).join(", ")})`).join("; ");
+    bad(us.length >= 2, `${us.length} groups of the same component with different sizes: ${usMsg}. Equal things share one height, gap and padding`); warn(us.length === 1, `same component, different sizes: ${usMsg}`);
+    const nr = uniqBy([...(Q.desktop?.nestedRadius || [])], (x) => x.box); warn(nr.length, `inner corners rounder than their container allows: ${nr.slice(0, 3).map((x) => `"${x.box}" ${x.inner}px inside ${x.outer}px with a ${x.gap}px gap (want ~${x.want}px)`).join("; ")}`);
+    const mn = Q.desktop?.mixedNumbers || []; warn(mn.length, `mixed number formats on one page (${mn.join(" vs ")}): pick one (with or without cents) and use tabular figures`);
+    const bc = [...new Set(Q.desktop?.bareChanges || [])]; warn(bc.length, `changes without a baseline (${bc.slice(0, 3).join(", ")}): say what they compare to, e.g. "+12% vs last month"`);
     const sf = [...new Set(Q.desktop?.surfaces || [])]; if (sf.length) out.push(`· finish details still using browser defaults: ${sf.join("; ")}`);
   }
 }

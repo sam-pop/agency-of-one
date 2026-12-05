@@ -51,6 +51,13 @@ Everything below serves those three.
 ## 5. Imagery and illustration
 - **Text on photos:** pick the calm part of the picture, or add a scrim gradient on the text side only; plan-diff measures contrast against the actual pixels behind the text at both widths.
 - **Normalise people photos before layout:** `node $S/scripts/photo-normalise.mjs <dir> --ratio 4:5 --backdrop <token hex>` crops every portrait to one ratio and face position and composites cut-outs onto one backdrop. Mixed crops and backdrops were the client's second complaint.
+- **Generated scenes (optional).** If an image-generation tool is connected (for example an MCP server for fal, Replicate or OpenAI images), a hero or an empty state may use a generated scene from the client's world: a place, a material, an object, a quality of light. The rules:
+  - never people, and never anything presented as the client's real premises, products, work or customers; no logos, no text in the image, no screenshots;
+  - show the prompt and ask before generating, since it costs money and the client may object;
+  - one scene per page at most, composed with calm empty space where the headline will sit, and the palette's colours named in the prompt;
+  - list it as generated in the report, and replace it when real photography arrives.
+
+  A prompt that works: *subject from the brief's world* + *time of day and light* + *camera height and lens* + *the palette in words* + *where the empty space is* + "photographic, no people, no text, no logos". For example: "a stone harbour wall at first light, low camera at 35mm, slate blue and warm sand tones, open sky across the left half, photographic, no people, no text, no logos".
 - **No assets?** Licensed, art-directed stock is allowed for comps and atmosphere (places, materials, work), never as fake people or fake clients; label it as placeholder in the report.
 **People photos need a system.** Headshots arrive in every shape: cut-outs, phone photos, studio shots on coloured backdrops. Normalise them all to one treatment: the same crop ratio, the same rendered size, the same backdrop (for cut-outs, a backdrop in the brand palette, matching any existing studio backdrop), and the same frame shape. Never mix cut-outs on white with circles on blue. **No initials circles.** If someone has no photo, give them the same frame holding a quiet brand-pattern tile, or list them without photos in a separate, text-only roster.
 
