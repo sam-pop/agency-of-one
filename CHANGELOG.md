@@ -1,5 +1,29 @@
 # Changelog
 
+## v1.2.0 (2026-12-05): finished, not just not-AI
+v1.1 made sites beautiful and on-brand; reviewers still found dozens of small finish problems by eye. v1.2 measures them.
+
+### New
+- **Finish checks at render time** (`lib/quality.mjs`, run by `screenshot.mjs`, judged by `plan-diff.mjs`), at 1440px and 390px:
+  - contrast measured against the **real pixels behind the text**, so white text on a pale photo fails;
+  - grey text on coloured grounds, lines longer than ~90 characters, tight leading, text under 12px (11px for UI labels);
+  - skipped or missing heading levels, headings crowded against the content above, paragraphs ending on a lone word, unevenly wrapped headings;
+  - text crammed against its box or the screen edge, text clipped by its container or covered by another element;
+  - cards nested in cards, broken or placeholder images, JavaScript errors on load;
+  - the primary action outside a 390px phone's first screen, a hero headline wrapping past five lines on a phone, one opening column running far past the fold;
+  - finish details still on browser defaults (selection colour, form-control colour, link underline offset, tabular numbers).
+- **Nine more lint rules** (70 in all): `crushed-tracking`, `justified-text`, `gray-on-color`, `monotonous-spacing`, `italic-hero`, `stripe-background`, `grid-background`, `radial-halo`, `clipart-svg`, plus "… theater" copy.
+- **Targeted passes for existing sites:** `/agency-of-one:polish`, `/agency-of-one:harden` and `/agency-of-one:typeset` each work on one page or section, keep to DESIGN.md's tokens, and end with clean checks for that target.
+- **CI output:** `slop-lint --sarif` (GitHub code scanning) and `--github` (Actions annotations).
+- **Ignores need reasons:** `slop-ok: rule-id why`; `slop-ok: all why` waives a whole line. Bare ones still work but are flagged, and `--report-unused-ignores` lists comments that no longer suppress anything.
+- The reviewer tags every fix P0 (blocks launch) to P3 (polish); `/design-review` orders fixes by it.
+
+### Changed
+- craft.md: finish details the browser would otherwise decide, every state designed, spacing rhythm, text on photos, light or dark chosen by where the site is used.
+
+### Upgrading
+Plugin: `claude plugin marketplace update agency-of-one && claude plugin update agency-of-one@agency-of-one`, then restart. Drop-in: `./update.sh`. A bare `slop-ok` now raises an `ignore-reason` warning; add the rule id and a short reason.
+
 ## v1.1.1 (2026-11-20): fixes
 
 ### Fixed

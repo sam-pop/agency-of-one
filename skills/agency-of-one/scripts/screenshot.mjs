@@ -16,6 +16,9 @@
 //   <route>__mobile.png (390 full page), <route>__mobilefold.png (390x844 viewport),
 //   <route>__scroll50.png (desktop viewport at 50% scroll: sticky/scroll-driven elements),
 //   <route>__reduced.png, <route>__state-<name>__{desktop,mobile}.png, render-report.json
+// It also runs finish checks (lib/quality.mjs): contrast against the real pixels behind text, grey on
+// colour, line length, leading, tiny text, heading levels and rhythm, stragglers, cramped boxes, clipped or
+// covered text, broken images, script errors, nested cards, the primary action in the mobile fold.
 // render-report.json lists the fonts actually rendered (vs fallback), the computed
 // colour distribution, the font-size steps in use, the border-radius and box-shadow
 // distribution, centred-text share, max line length, and fonts that failed to load.
@@ -25,6 +28,7 @@ import { mkdirSync, writeFileSync, readdirSync, rmSync, readFileSync, realpathSy
 import { createServer } from "node:http";
 import { join, resolve, dirname, relative, extname, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { quality } from "./lib/quality.mjs";
 
 const a = process.argv.slice(2);
 const opt = (n, d) => { const i = a.indexOf(`--${n}`); return i >= 0 ? a[i + 1] : d; };
@@ -214,8 +218,9 @@ for (const route of routes) {
   for (const [name, vp, full, reduced, action] of shots) {
     const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: vp.width < 500 ? 2 : 1, reducedMotion: reduced ? "reduce" : "no-preference" });
     const page = await ctx.newPage();
-    const consoleErrors = [];
+    const consoleErrors = [], pageErrors = [];
     page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
+    page.on("pageerror", (err) => pageErrors.push(String(err.message || err).slice(0, 160)));
     try {
       await page.goto(url, { waitUntil: "networkidle", timeout: 45000 });
       await settle(page);
@@ -237,7 +242,13 @@ for (const route of routes) {
       if (name === "desktop") { entry.metrics = await measure(page); entry.beauty = await beauty(page); }
       if (name === "mobile") entry.mobileBeauty = await beauty(page);
       if (name === "mobile") entry.mobileHorizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+      // finish-quality checks: full captures check layout and type; viewport captures check real pixels behind text
+      if (["desktop", "mobile", "fold", "mobilefold"].includes(name)) {
+        const viewport = !full, buf = viewport ? readFileSync(shot).toString("base64") : null;
+        try { (entry.quality ||= {})[name] = await page.evaluate(quality, { shot: buf, dpr: vp.width < 500 ? 2 : 1, viewport, mobile: vp.width < 500 }); } catch (e) { (entry.quality ||= {})[name] = { error: String(e.message || e).slice(0, 200) }; }
+      }
       if (consoleErrors.length) entry[`${name}ConsoleErrors`] = consoleErrors.slice(0, 5);
+      if (pageErrors.length) entry.pageErrors = [...new Set([...(entry.pageErrors || []), ...pageErrors])].slice(0, 5);
     } catch (e) { entry[`${name}Error`] = String(e.message || e); }
     await ctx.close();
   }

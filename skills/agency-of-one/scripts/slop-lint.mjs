@@ -2,14 +2,19 @@
 // slop-lint.mjs: static detector for code-level "AI-generated design" tells.
 // Zero dependencies. Node 18+.
 //
-//   node slop-lint.mjs [paths...] [--json] [--warn-only] [--quiet] [--file-mode]
+//   node slop-lint.mjs [paths...] [--json | --sarif | --github] [--warn-only] [--quiet] [--file-mode] [--report-unused-ignores]
 //   --file-mode skips project-wide rules (used by the edit hook on single files)
+//   --sarif     SARIF 2.1.0 for GitHub code scanning (upload with github/codeql-action/upload-sarif)
+//   --github    GitHub Actions annotations (::error / ::warning lines)
+//   --report-unused-ignores  list slop-ok comments that no longer suppress anything
 //
 // Default paths: app src components pages styles public lib + root *.html/*.css
 // Config (optional) at repo root: slop-lint.config.json
 //   { "ignore": ["components/legacy/**"], "allowRules": ["arrow-suffix"],
 //     "allowFonts": ["Fraunces"], "thresholds": { "eyebrow": 4 } }
-// Inline suppression: put `slop-ok` (or `slop-ok: rule-id`) in a comment on the line.
+// Inline suppression: a comment on the line, `slop-ok: rule-id reason` (e.g. <!-- slop-ok: arrow-suffix brand's own
+// "→ Shop" convention -->). `slop-ok: all reason` waives every rule on that line. A bare `slop-ok`, or one without a reason, still works but
+// is reported as a warning.
 //
 // Exit code: 1 if any `error` findings (unless --warn-only), else 0.
 
@@ -68,9 +73,13 @@ function add(rule, sev, file, line, msg, hint) {
   if (allowRules.has(rule)) return;
   findings.push({ rule, sev, file, line, msg, hint });
 }
+let curFile = "";
+const usedIgnores = new Set();
 function suppressed(lineText, rule) {
-  const m = lineText.match(/slop-ok(?::\s*([\w-]+))?/);
-  return m && (!m[1] || m[1] === rule);
+  const m = lineText.match(/(?:<!--|\/\/|\/\*|#)[^\n]*?slop-ok(?::\s*([\w-]+))?/); // only inside a comment
+  const hit = m && (!m[1] || m[1] === "all" || m[1] === rule);
+  if (hit) { const line = lineText.split("\n").find((l) => l.includes("slop-ok")) || lineText; usedIgnores.add(`${curFile}::${line.trim()}`); }
+  return hit;
 }
 function hexToHsl(hex) {
   let h = hex.replace("#", "");
@@ -95,6 +104,7 @@ const C = { cta: {}, radius: {}, shadow: {}, eyebrow: [], arrow: [], middot: [],
 
 // ---------- per-file scan ----------
 for (const file of files) {
+  curFile = file;
   const text = readFileSync(join(root, file), "utf8");
   const lines = text.split("\n");
   const isStyle = /\.(css|scss|sass|less)$/.test(file);
@@ -120,6 +130,11 @@ for (const file of files) {
       if (/text-align\s*:\s*center/.test(b) && /(^|[\s,>])(body|main|section|article|p|\.(?:container|content|wrapper|page|card|section)[\w-]*)\s*$/i.test(m[1].trim().split(",").pop()) && !suppressed(m[0], "centred-body")) add("centred-body", "error", file, text.slice(0, m.index).split("\n").length, `text-align:center on ${m[1].trim().slice(0, 40)}`, "Left-align body copy; centre only short display lines.");
       if (w && h && +w[1] >= 24 && +w[1] <= 160 && +h[1] <= 8 && /background/.test(b) && /margin[^;]*auto/.test(b) && !suppressed(m[0], "divider-bar")) add("divider-bar", "error", file, text.slice(0, m.index).split("\n").length, `Short centred decorative divider bar (${w[1]}×${h[1]}px)`, "Template habit. Separate sections with space, scale or a real rule system.");
     }
+  }
+  if (isMarkup) for (const m of text.matchAll(/<svg\b([^>]*)>([\s\S]*?)<\/svg>/g)) {
+    const attrs = m[1], prims = (m[2].match(/<(?:circle|ellipse|rect|polygon|polyline|path|line)\b/g) || []).length;
+    const vb = attrs.match(/viewBox="[\d.\s-]+\s([\d.]+)\s([\d.]+)"/); const big = vb ? Math.max(+vb[1], +vb[2]) >= 200 : /width="(?:[2-9]\d\d|\d{4})/.test(attrs);
+    if (prims >= 30 && big && !/icon|logo|chart|graph|map|diagram|sprite/i.test(attrs) && !suppressed(m[0].slice(0, 400), "clipart-svg")) add("clipart-svg", "warn", file, text.slice(0, m.index).split("\n").length, `Inline SVG scene built from ${prims} primitive shapes`, "Reads as placeholder clip art. Use a real photograph or commissioned illustration, or a simple diagram.");
   }
   lines.forEach((ln, i) => {
     const L = i + 1;
@@ -240,6 +255,18 @@ for (const file of files) {
     if (isMarkup && /<textPath\b/.test(ln) && chk("invented-seal")) add("invented-seal", "warn", file, L, "Text on a path (a seal or roundel)", "Invented seals read as generated ornament and compete with the client's mark. Use the client's own logo or crest, or nothing.");
     if (isMarkup && /(?:rounded-full|avatar|initials|monogram)[^>]*>\s*[A-Z]{2,3}\s*</.test(ln) && chk("initials-avatar")) add("initials-avatar", "error", file, L, "Initials placeholder avatar", "Reads as a missing photo. Give everyone the same treatment, or design a no-photo state.");
     if (isMarkup && /\b(?:w-(?:8|10|12|14|16|20|24)|w-\[\d{2,3}px\])\b[^"]*\bh-(?:0\.5|1|1\.5|\[[1-6]px\])\b[^"]*\bmx-auto\b|\bmx-auto\b[^"]*\bw-(?:8|10|12|14|16|20|24)\b[^"]*\bh-(?:0\.5|1|1\.5)\b/.test(ln) && chk("divider-bar")) add("divider-bar", "error", file, L, "Short centred decorative divider bar", "Template habit. Separate sections with space, scale or a real rule system.");
+    // ---- v1.2: finish and generated-surface rules ----
+    if (/letter-spacing\s*:\s*-0?\.(?:0[5-9]|[1-9])\d*em|letter-spacing\s*:\s*-[3-9](?:\.\d+)?px|\btracking-(?:tighter|\[-0?\.(?:0[5-9]|[1-9])\d*em\])/.test(low) && chk("crushed-tracking")) add("crushed-tracking", "warn", file, L, "Letter-spacing tighter than -0.04em", "Tighten display type optically (-0.01 to -0.03em); past -0.04em letters lose their shapes.");
+    if (/repeating-(?:linear|radial)-gradient\(/.test(low) && chk("stripe-background")) add("stripe-background", "warn", file, L, "Repeating-gradient stripes as surface decoration", "Generated-UI signature. Texture should come from the subject's world, or leave the surface plain.");
+    if (/linear-gradient\([^)]*1px[^)]*\)\s*,\s*linear-gradient\([^)]*1px/.test(low) || (/bg-\[(?:linear|url)/.test(ln) && /grid/.test(low) && /bg-\[size:\d+px/.test(ln))) { if (chk("grid-background")) add("grid-background", "warn", file, L, "Hairline grid-line background", "Decorative graph-paper grids are a generated-UI signature unless the product is a canvas, map or blueprint."); }
+    if (/radial-gradient\(/.test(low) && /(transparent|rgba\([^)]*,\s*0\)|\/\s*0\)|#[0-9a-f]{6}00)/.test(low) && !/url\(/.test(low) && /(circle|ellipse|at )/.test(low) && chk("radial-halo")) add("radial-halo", "warn", file, L, "Radial glow fading to transparent behind content", "Decorative spotlight/halo. Use a real image, a solid ground, or nothing.");
+    if (/text-align\s*:\s*justify|\btext-justify\b/.test(low) && !/hyphens\s*:\s*auto|\bhyphens-auto\b/.test(low) && chk("justified-text")) add("justified-text", "warn", file, L, "Justified text without hyphenation", "Rivers of white in narrow columns. Left-align, or justify only with hyphens: auto and a wide measure.");
+    if (isMarkup && /\bbg-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-[5-9]00\b/.test(ln) && /\btext-(?:gray|slate|zinc|neutral|stone)-[3-6]00\b/.test(ln) && chk("gray-on-color")) add("gray-on-color", "warn", file, L, "Grey text on a coloured ground", "Washed out and often below contrast. Tint the text from the ground's hue, or use white/ink.");
+    if ((/<h1\b[^>]*\b(?:class|className)="[^"]*\bitalic\b/.test(ln) || /(?:^|[\s,}])h1\b[^{,]*\{[^}]*font-style\s*:\s*italic/i.test(ln)) && chk("italic-hero")) add("italic-hero", "warn", file, L, "Italic serif hero headline", "A widely generated look (Fraunces/Playfair italic hero). Keep only if the brief asks for it.");
+    if (/\b(?:security|productivity|compliance|innovation|privacy|wellness|process|growth|alignment|meeting) theat(?:er|re)\b/i.test(ln) && chk("copy-buzz")) add("copy-buzz", "warn", file, L, "'… theater' framing", "A generated-copy tic. Say plainly what the thing does or doesn't do.");
+    for (const m of ln.matchAll(/(?:padding|margin|gap|row-gap|column-gap)(?:-(?:top|bottom|left|right|inline|block))?\s*:\s*([\d.]+(?:px|rem))/gi)) (C.spacing ||= {})[m[1]] = ((C.spacing ||= {})[m[1]] || 0) + 1;
+    for (const m of ln.matchAll(/\b(?:p|px|py|pt|pb|m|mx|my|mt|mb|gap|space-y|space-x)-(\d+(?:\.5)?)\b/g)) (C.spacing ||= {})["tw-" + m[1]] = ((C.spacing ||= {})["tw-" + m[1]] || 0) + 1;
+
     // ---- G4: the anti-slop kit's own fingerprint (found in blind review of its output) ----
     if (isMarkup) {
       const vis4 = ln.replace(/className=("[^"]*"|\{[^}]*\})/g, "").replace(/<[^>]+>/g, " ");
@@ -289,13 +316,35 @@ const r = dominance(C.radius); if (r && r.share > T.uniformRadius && !allowRules
 const s = dominance(C.shadow); if (s && s.share > T.uniformShadow && !allowRules.has("uniform-shadow")) add("uniform-shadow", "warn", "(project)", 0, `${Math.round(s.share * 100)}% of ${s.tot} shadow usages are '${s.k}'`, "Same soft shadow under every card is the SaaS-kit look.");
 if (C.animations.length && !C.reducedMotion && !allowRules.has("reduced-motion")) add("reduced-motion", "error", C.animations[0][0], C.animations[0][1], `Animations present (${C.animations.length}) but no prefers-reduced-motion handling`, "Add a reduced-motion path.");
 if (C.defaultTextScale >= 3 && !C.customTypeScale && !allowRules.has("default-type-scale")) add("default-type-scale", "warn", "(project)", 0, "Only Tailwind's default type steps (text-5xl…9xl), no custom scale", "Define a modular scale as tokens (references/typography.md).");
+{ const sp = Object.entries(C.spacing || {}); const tot = sp.reduce((a, [, v]) => a + v, 0); if (tot >= 14) { const [k, v] = sp.sort((a, b) => b[1] - a[1])[0]; if (v / tot > 0.55 && !allowRules.has("monotonous-spacing")) add("monotonous-spacing", "warn", "(project)", 0, `${Math.round((v / tot) * 100)}% of ${tot} spacing values are '${k.replace("tw-", "Tailwind ")}'`, "No rhythm: tight gaps inside groups, generous space between sections (a spacing scale in DESIGN.md)."); } }
 if (C.fontsDeclared.size === 0 && files.length && !allowRules.has("no-font")) add("no-font", "warn", "(project)", 0, "No typeface declared anywhere", "Unstyled = system font = generic.");
+}
+
+// ---------- ignores: reasons and unused ----------
+for (const file of files) {
+  const tx = readFileSync(join(root, file), "utf8").split("\n");
+  tx.forEach((ln, i) => {
+    const m = ln.match(/(?:<!--|\/\/|\/\*|#)[^\n]*?slop-ok(?::\s*([\w-]+))?([^\n]*)/); if (!m) return;
+    const reason = (m[2] || "").replace(/-->|\*\/|\}|\s+/g, " ").trim();
+    if (!m[1] || reason.split(" ").filter(Boolean).length < 2) add("ignore-reason", "warn", file, i + 1, "slop-ok without a rule id and a reason", "Write `slop-ok: rule-id why it's right here`, so reviewers can judge the exception.");
+    if (flags.has("--report-unused-ignores") && !usedIgnores.has(`${file}::${ln.trim()}`)) add("unused-ignore", "warn", file, i + 1, `slop-ok${m[1] ? ": " + m[1] : ""} no longer suppresses anything`, "Delete it, or it will silently swallow the next finding on this line.");
+  });
 }
 
 // ---------- output ----------
 const errs = findings.filter((f) => f.sev === "error"), warns = findings.filter((f) => f.sev === "warn");
 if (flags.has("--json")) {
   console.log(JSON.stringify({ files: files.length, errors: errs.length, warnings: warns.length, fonts: Object.fromEntries(C.fontsDeclared), findings }, null, 2));
+} else if (flags.has("--sarif")) {
+  const ws = process.env.GITHUB_WORKSPACE ? resolve(process.env.GITHUB_WORKSPACE) : root;
+  const uri = (f) => { const abs = resolve(root, f); const rel = relative(ws, abs); return rel.startsWith("..") ? "file://" + abs : rel.split("\\").join("/"); };
+  const rules = [...new Map(findings.map((f) => [f.rule, { id: f.rule, shortDescription: { text: f.hint.slice(0, 200) }, defaultConfiguration: { level: f.sev === "error" ? "error" : "warning" } }])).values()];
+  const results = findings.map((f) => ({ ruleId: f.rule, level: f.sev === "error" ? "error" : "warning", message: { text: `${f.msg}. ${f.hint}` }, ...(f.file && !f.file.startsWith("(") ? { locations: [{ physicalLocation: { artifactLocation: { uri: uri(f.file) }, ...(f.line ? { region: { startLine: f.line } } : {}) } }] } : {}) }));
+  console.log(JSON.stringify({ $schema: "https://json.schemastore.org/sarif-2.1.0.json", version: "2.1.0", runs: [{ tool: { driver: { name: "agency-of-one slop-lint", informationUri: "https://github.com/sam-pop/agency-of-one", rules } }, results, invocations: [{ executionSuccessful: true }] }] }, null, 2));
+} else if (flags.has("--github")) {
+  const esc = (t) => String(t).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+  for (const f of findings) console.log(`::${f.sev === "error" ? "error" : "warning"} ${f.file && !f.file.startsWith("(") ? `file=${f.file}${f.line ? `,line=${f.line}` : ""},` : ""}title=slop-lint ${f.rule}::${esc(`${f.msg}. ${f.hint}`)}`);
+  console.log(`${errs.length} error(s), ${warns.length} warning(s).`);
 } else {
   const byRule = {};
   for (const f of findings) (byRule[f.rule] ||= []).push(f);

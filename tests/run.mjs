@@ -104,6 +104,22 @@ writeFileSync(join(pdir, ".design-review/render-report.json"), JSON.stringify({ 
 const pd = run([join(S, "plan-diff.mjs")], { cwd: pdir });
 ok(pd.status !== 0 && /BRAND/.test(pd.stdout), "plan-diff fails a palette without the logo colour");
 ok(spawnSync("bash", ["-n", join(root, "update.sh")]).status === 0 && /main "\$@"/.test(readFileSync(join(root, "update.sh"), "utf8")), "update.sh is wrapped in main()");
+// documented rule count matches the linter (README, plugin description)
+{ const src = readFileSync(join(S, "slop-lint.mjs"), "utf8"); const ids = new Set([...src.matchAll(/(?:add|chk|over\([^,]+,\s*"[^"]+",\s*"[^"]+",|suppressed\([^,]+,)\s*\(?"([a-z0-9-]+)"/g)].map((m) => m[1])); for (const x of ["all", "ignore-reason", "unused-ignore"]) ids.delete(x);
+  const n = ids.size; ok(readFileSync(join(root, "README.md"), "utf8").includes(`(${n} rules`) && readFileSync(join(root, ".claude-plugin/plugin.json"), "utf8").includes(`${n}-rule`), `docs state the real rule count (${n})`); }
+// v1.2 lint rules, ignores with reasons, CI output formats
+for (const r of ["crushed-tracking", "stripe-background", "grid-background", "radial-halo", "justified-text", "italic-hero", "monotonous-spacing", "clipart-svg", "gray-on-color"]) ok(rules.has(r), `detects ${r}`);
+const idir = mkdtempSync(join(tmpdir(), "aoo-i-"));
+writeFileSync(join(idir, "a.html"), '<a href="/x">Read more →</a> <a href="/y">See all →</a> <a href="/z">Next →</a> <!-- slop-ok: arrow-suffix the brand uses arrows in its print catalogue -->\n<p>Plain line</p> <!-- slop-ok: glow left over from an old effect -->\n<p>Another</p> <!-- slop-ok -->\n');
+const ij = JSON.parse(run([join(S, "slop-lint.mjs"), "a.html", "--json", "--report-unused-ignores"], { cwd: idir }).stdout).findings;
+ok(!ij.some((f) => f.rule === "arrow-suffix"), "a reasoned slop-ok suppresses its rule");
+ok(ij.some((f) => f.rule === "unused-ignore" && f.line === 2), "--report-unused-ignores finds a stale slop-ok");
+ok(ij.some((f) => f.rule === "ignore-reason" && f.line === 3), "a bare slop-ok is flagged for a missing reason");
+let sarif = null; try { sarif = JSON.parse(run([join(S, "slop-lint.mjs"), "--sarif"], { cwd: join(root, "tests/fixtures/slop") }).stdout); } catch {}
+ok(sarif?.version === "2.1.0" && sarif.runs[0].results.length > 20 && sarif.runs[0].results.some((r) => r.locations?.[0]?.physicalLocation?.region?.startLine), "--sarif writes SARIF 2.1.0 with locations");
+ok(/^::(error|warning) file=app\/[\w.]+,line=\d+,title=slop-lint /m.test(run([join(S, "slop-lint.mjs"), "--github"], { cwd: join(root, "tests/fixtures/slop") }).stdout), "--github writes Actions annotations");
+rmSync(idir, { recursive: true, force: true });
+
 // rendered checks (only where Playwright is installed)
 let pwPath = null; try { pwPath = (await import("node:module")).createRequire(join(process.cwd(), "package.json")).resolve("playwright"); } catch {}
 ok(!readFileSync(join(S, "screenshot.mjs"), "utf8").includes("--allow-file-access-from-files\""), "screenshot never launches Chromium with --allow-file-access-from-files");
@@ -129,6 +145,13 @@ if (pwPath) {
   const elsewhere = mkdtempSync(join(tmpdir(), "aoo-o-"));
   ok(run([join(S, "screenshot.mjs"), "--file", join(rdir, "index.html")], { cwd: elsewhere, timeout: 60000 }).status === 2, "screenshot refuses --file pages outside the current folder");
   rmSync(elsewhere, { recursive: true, force: true }); rmSync(rdir, { recursive: true, force: true });
+  // v1.2 finish checks on a page built to fail them (and the beauty-bad page must not be the only signal)
+  const qdir = mkdtempSync(join(tmpdir(), "aoo-q-")); const qsrc = join(root, "tests/fixtures/quality-bad");
+  spawnSync("cp", ["-r", ...["index.html", "img", "DESIGN.md"].map((f) => join(qsrc, f)), qdir]); spawnSync("ln", ["-s", join(process.cwd(), "node_modules"), join(qdir, "node_modules")]);
+  run([join(S, "screenshot.mjs"), "--file", "index.html"], { cwd: qdir, timeout: 180000 });
+  const qp = run([join(S, "plan-diff.mjs")], { cwd: qdir }).stdout;
+  for (const [re, m] of [[/JavaScript error on load/, "script errors"], [/below WCAG contrast[\s\S]*over an image/, "contrast over a photo"], [/broken or placeholder images/, "broken images"], [/covered by another element/, "covered text"], [/clipped by its container/, "clipped text"], [/too small to read/, "tiny text"], [/tight line height/, "tight leading"], [/touching the screen edge/, "text at the screen edge"], [/heading levels skip/, "skipped headings"], [/cards nested inside cards/, "nested cards"], [/390px phone the main action/, "action below the mobile fold"], [/grey text on a coloured ground/, "grey on colour"], [/text-wrap: balance/, "unbalanced headings"], [/browser defaults/, "browser-default finish details"]]) ok(re.test(qp), `finish check: ${m}`);
+  rmSync(qdir, { recursive: true, force: true });
 } else if (process.env.AOO_REQUIRE_RENDER) ok(false, "rendered checks required (AOO_REQUIRE_RENDER) but Playwright not found");
 else console.log("· rendered checks skipped (no Playwright in this folder)");
 rmSync(tmp, { recursive: true, force: true });

@@ -1,0 +1,9 @@
+.display { letter-spacing: -0.06em; }
+.hero h1 { font-family: Georgia, serif; font-style: italic; }
+.band { background-image: repeating-linear-gradient(45deg, #eee 0 2px, transparent 2px 12px); }
+.paper { background-image: linear-gradient(#e5e7eb 1px, transparent 1px), linear-gradient(90deg, #e5e7eb 1px, transparent 1px); background-size: 32px 32px; }
+.glow { background: radial-gradient(circle at 50% 0%, rgba(59,130,246,.35), transparent 60%); }
+.legal { text-align: justify; }
+.a { padding: 16px; } .b { padding: 16px; } .c { padding: 16px; } .d { margin: 16px; } .e { gap: 16px; }
+.f { padding: 16px; } .g { padding: 16px; } .h { margin: 16px; } .i { gap: 16px; } .j { padding: 16px; }
+.k { padding: 16px; } .l { margin: 16px; } .m { padding: 16px; } .n { padding: 24px; }

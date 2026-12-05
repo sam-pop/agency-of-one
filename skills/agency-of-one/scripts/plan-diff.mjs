@@ -107,6 +107,39 @@ for (const page of report.pages) {
     const clashes = (D.imageHues || []).filter((im) => im.coverage >= 0.25 && palHues.length && palHues.every((ph) => dist(ph, im.hue) > 45));
     if (clashes.length) out.push(`▲ people photos lean away from the palette: ${clashes.slice(0, 4).map((c) => `${c.img} (hue ${c.hue}°)`).join(", ")} vs palette hues ${palHues.map(Math.round).join("/")}°. Harmonise the photo treatment or check the palette against brand.json.`);
   }
+  // ---- finish checks (lib/quality.mjs): desktop + 390px + the real pixels behind text in both folds ----
+  const Q = page.quality || {};
+  if (Object.keys(Q).length) {
+    const all = (k) => Object.values(Q).flatMap((q) => q[k] || []);
+    const uniqBy = (arr, f) => arr.filter((x, i, a) => a.findIndex((y) => f(y) === f(x)) === i);
+    const show = (arr, f = (x) => (typeof x === "string" ? x : x.text), n = 3) => arr.slice(0, n).map((x) => `"${f(x)}"`).join(", ") + (arr.length > n ? ` +${arr.length - n} more` : "");
+    const bad = (cond, msg) => { if (cond) { fails++; out.push(`✖ ${msg}`); } };
+    const warn = (cond, msg) => { if (cond) out.push(`▲ ${msg}`); };
+    if (page.pageErrors?.length) bad(true, `JavaScript error on load (reveals and interactions may silently fail): ${page.pageErrors[0]}`);
+    const lc = uniqBy(all("lowContrast"), (x) => x.text);
+    bad(lc.length, `${lc.length} text block(s) below WCAG contrast: ${lc.slice(0, 3).map((x) => `"${x.text}" ${x.ratio}:1 (needs ${x.need}${x.onImage ? ", over an image" : ""})`).join(", ")}. Darken the text, lighten or scrim the ground, or move text off the photo.`);
+    const br = [...new Set(all("brokenImages"))]; bad(br.length, `broken or placeholder images: ${br.slice(0, 4).join(", ")}`);
+    const oc = [...new Set(all("occluded"))]; bad(oc.length, `text covered by another element: ${show(oc)}`);
+    const ov = [...new Set(all("overflowText"))]; bad(ov.length, `text clipped by its container: ${show(ov)} (wrap it, or use text-overflow: ellipsis on purpose)`);
+    const tt = uniqBy(all("tinyText"), (x) => x.text); bad(tt.length, `text too small to read: ${tt.slice(0, 3).map((x) => `"${x.text}" ${x.px}px`).join(", ")} (body ≥ 14px, UI labels ≥ 12px)`);
+    const ll = uniqBy(all("longLines"), (x) => x.text); bad(ll.length, `lines too long to read comfortably: ${ll.slice(0, 2).map((x) => `"${x.text}" ~${x.chars} characters`).join(", ")} (aim for 60–75; set a max-width in ch)`);
+    const tl = uniqBy(all("tightLeading"), (x) => x.text); bad(tl.length >= 2, `${tl.length} multi-line text blocks with tight line height (${tl.slice(0, 2).map((x) => x.ratio).join(", ")}×): body text wants 1.45–1.7`);
+    const ed = [...new Set(all("edgeText"))]; bad(ed.length, `body text touching the screen edge: ${show(ed)} (keep ≥ 16px of side margin, 20–24px on phones)`);
+    const sk = [...new Set((Q.desktop?.skippedHeadings || []))]; bad(sk.length, `heading levels skip or are missing: ${sk.slice(0, 3).join(", ")} (screen readers navigate by them; style with classes, not levels)`);
+    const nc = [...new Set(all("nestedCards"))]; bad(nc.length, `cards nested inside cards: ${show(nc)}. Flatten: one container, then spacing and type`);
+    const cr = uniqBy(all("cramped"), (x) => x.text); bad(cr.length >= 2, `text crammed against the edge of its box: ${cr.slice(0, 3).map((x) => `"${x.text}" (${x.inset}px)`).join(", ")}: controls want ≥ 12px side padding, cards ≥ 20px`); warn(cr.length === 1, `text close to the edge of its box: "${cr[0]?.text}" (${cr[0]?.inset}px)`);
+    const mf = Q.mobilefold?.foldAction; bad(mf && !mf.visible, `on a 390px phone the main action ("${mf?.label}") starts ${mf?.top}px down, below the first screen: shorten or resize the headline, or move the action up`);
+    warn((Q.mobilefold?.h1Lines || 0) > 5, `the h1 wraps to ${Q.mobilefold?.h1Lines} lines on a phone: shorten it or set it smaller below 600px`);
+    const go = [...new Set(all("grayOnColor"))]; warn(go.length, `grey text on a coloured ground looks washed out: ${show(go)}. Tint it from the ground's hue, or use white/ink`);
+    const ch = Math.max(Q.desktop?.crowdedHeadings || 0, Q.mobile?.crowdedHeadings || 0), hc = Math.max(Q.desktop?.headingCount || 0, 1);
+    warn(ch >= 2 && ch / hc >= 0.3, `${ch} of ${hc} headings sit as close to the content above as to their own: give headings more space above than below`);
+    const st = [...new Set(all("stragglers"))]; warn(st.length >= 2, `${st.length} paragraphs end on a lone word: add \`text-wrap: pretty\` to body copy`);
+    const ub = [...new Set(all("unbalancedHeadings"))]; warn(ub.length, `headings wrap unevenly (${show(ub, undefined, 2)}): add \`text-wrap: balance\` to headings`);
+    const fh = Q.desktop?.flatHierarchy; warn(fh?.flat, `flat type hierarchy: h1 ${fh?.h1}px, h2 ${fh?.h2}px, body ${fh?.body}px. Make at least one step ≥ 1.25×`);
+    warn(Q.desktop?.italicHero, `italic serif hero headline ("${Q.desktop?.italicHero}") is a common generated look; keep it only if the brief asks for it`);
+    warn(Q.fold?.tallColumn, `in the opening section one column runs ${Q.fold?.tallColumn?.tall}px while its neighbour stops at ${Q.fold?.tallColumn?.short}px, leaving dead space beside it`);
+    const sf = [...new Set(Q.desktop?.surfaces || [])]; if (sf.length) out.push(`· finish details still using browser defaults: ${sf.join("; ")}`);
+  }
 }
 console.log(`plan-diff: ${planFonts.length} planned faces, ${planHex.length} planned colours${steps.length ? `, scale ${base}px × ${ratio}` : ""}${out.join("\n")}\n\n${fails ? `${fails} plan/implementation gap(s). Fix them, or amend DESIGN.md on purpose.` : "Plan and render agree."}`);
 process.exit(fails ? 1 : 0);
